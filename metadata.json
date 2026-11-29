@@ -1,0 +1,6 @@
+{
+  "name": "Place2Sheet",
+  "description": "Search places. Organize data. Discover opportunities. An AI-powered location intelligence platform built with Google Maps Platform and Gemini.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

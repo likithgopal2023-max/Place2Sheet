@@ -1,0 +1,188 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Zero-lookup admin check for list queries (Pillar 8 Cost-Optimization Clause)
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == "likith.gopal2023@gmail.com";
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == "likith.gopal2023@gmail.com" ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Validation Blueprint: User
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'plan', 'searchesThisMonth', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'name', 'email', 'plan', 'searchesThisMonth', 'createdAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.uid == request.auth.uid &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.plan is string && data.plan.size() >= 3 && data.plan.size() <= 20 &&
+        (data.plan == 'Free' || data.plan == 'Pro' || data.plan == 'Business') &&
+        data.searchesThisMonth is number && data.searchesThisMonth >= 0 && data.searchesThisMonth <= 100000 &&
+        data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: SavedSearch
+    function isValidSavedSearch(data) {
+      return data.keys().hasAll(['userId', 'name', 'query', 'location', 'searchType', 'radius', 'minRating', 'category', 'openNow', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'name', 'query', 'location', 'searchType', 'radius', 'minRating', 'category', 'openNow', 'createdAt']) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.userId == request.auth.uid &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.query is string && data.query.size() >= 1 && data.query.size() <= 200 &&
+        data.location is string && data.location.size() >= 1 && data.location.size() <= 200 &&
+        data.searchType is string && data.searchType.size() >= 4 && data.searchType.size() <= 10 &&
+        (data.searchType == 'text' || data.searchType == 'nearby') &&
+        data.radius is number && data.radius >= 100 && data.radius <= 50000 &&
+        data.minRating is number && data.minRating >= 0 && data.minRating <= 5 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 64 &&
+        data.openNow is bool &&
+        data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: SearchHistoryItem
+    function isValidSearchHistoryItem(data) {
+      return data.keys().hasAll(['userId', 'query', 'location', 'resultCount', 'mode', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'query', 'location', 'resultCount', 'mode', 'createdAt']) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.userId == request.auth.uid &&
+        data.query is string && data.query.size() >= 1 && data.query.size() <= 200 &&
+        data.location is string && data.location.size() >= 1 && data.location.size() <= 200 &&
+        data.resultCount is number && data.resultCount >= 0 && data.resultCount <= 1000 &&
+        data.mode is string && data.mode.size() >= 4 && data.mode.size() <= 10 &&
+        (data.mode == 'demo' || data.mode == 'live') &&
+        data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: Workspace
+    function isValidWorkspace(data) {
+      return data.keys().hasAll(['userId', 'name', 'query', 'location', 'notes', 'aiSummary', 'placeIds', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'name', 'query', 'location', 'notes', 'aiSummary', 'placeIds', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.userId == request.auth.uid &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 140 &&
+        data.query is string && data.query.size() >= 1 && data.query.size() <= 200 &&
+        data.location is string && data.location.size() >= 1 && data.location.size() <= 200 &&
+        data.notes is string && data.notes.size() <= 2000 &&
+        data.aiSummary is string && data.aiSummary.size() <= 2000 &&
+        data.placeIds is list && data.placeIds.size() <= 20 &&
+        (data.placeIds.size() == 0 || (data.placeIds[0] is string && data.placeIds[0].size() <= 128)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Collection: /admins/{adminId}
+    match /admins/{adminId} {
+      allow get: if isVerifiedUser() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Collection: /users/{userId} (PII Isolated to Owner or Admin)
+    match /users/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.uid == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        userId == request.auth.uid &&
+        isValidUser(incoming()) &&
+        incoming().email == request.auth.token.email &&
+        incoming().createdAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (request.auth.uid == userId && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'plan', 'searchesThisMonth']))
+        );
+      allow delete: if isVerifiedUser() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+    }
+
+    // Collection: /savedSearches/{searchId}
+    match /savedSearches/{searchId} {
+      allow get: if isVerifiedUser() && isValidId(searchId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.userId == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(searchId) &&
+        isValidSavedSearch(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(searchId) &&
+        isValidSavedSearch(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (existing().userId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'query', 'location', 'searchType', 'radius', 'minRating', 'category', 'openNow']))
+        );
+      allow delete: if isVerifiedUser() && isValidId(searchId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // Collection: /searchHistory/{historyId}
+    match /searchHistory/{historyId} {
+      allow get: if isVerifiedUser() && isValidId(historyId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.userId == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(historyId) &&
+        isValidSearchHistoryItem(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(historyId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // Collection: /workspaces/{workspaceId}
+    match /workspaces/{workspaceId} {
+      allow get: if isVerifiedUser() && isValidId(workspaceId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.userId == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(workspaceId) &&
+        isValidWorkspace(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(workspaceId) &&
+        isValidWorkspace(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (existing().userId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'notes', 'aiSummary', 'placeIds', 'updatedAt']))
+        );
+      allow delete: if isVerifiedUser() && isValidId(workspaceId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+  }
+}

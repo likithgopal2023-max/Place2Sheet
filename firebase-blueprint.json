@@ -1,0 +1,231 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authenticated Place2Sheet user profile and subscription plan metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "User display name.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified user email address.",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "plan": {
+          "type": "string",
+          "description": "Subscription tier.",
+          "enum": ["Free", "Pro", "Business"],
+          "minLength": 3,
+          "maxLength": 20
+        },
+        "searchesThisMonth": {
+          "type": "number",
+          "description": "Count of searches executed by the user in the current billing cycle."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of account creation."
+        }
+      },
+      "required": ["uid", "name", "email", "plan", "searchesThisMonth", "createdAt"]
+    },
+    "SavedSearch": {
+      "title": "SavedSearch",
+      "description": "Saved search configuration without persisting restricted Google Places content.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "User-defined label for the saved search configuration.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "query": {
+          "type": "string",
+          "description": "Search query intent (e.g., cafes, vegetarian restaurants).",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "location": {
+          "type": "string",
+          "description": "Target location string (e.g., Indiranagar, Bengaluru).",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "searchType": {
+          "type": "string",
+          "description": "Google Places API search method.",
+          "enum": ["text", "nearby"],
+          "minLength": 4,
+          "maxLength": 10
+        },
+        "radius": {
+          "type": "number",
+          "description": "Search radius in meters (500 to 50000)."
+        },
+        "minRating": {
+          "type": "number",
+          "description": "Minimum rating filter between 0 and 5."
+        },
+        "category": {
+          "type": "string",
+          "description": "Primary place type category.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "openNow": {
+          "type": "boolean",
+          "description": "Whether to filter by currently open establishments."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when saved."
+        }
+      },
+      "required": ["userId", "name", "query", "location", "searchType", "radius", "minRating", "category", "openNow", "createdAt"]
+    },
+    "SearchHistoryItem": {
+      "title": "SearchHistoryItem",
+      "description": "Audit log of executed place search parameters and result counts (compliant with Google Maps Platform caching terms).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "query": {
+          "type": "string",
+          "description": "Executed search query.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "location": {
+          "type": "string",
+          "description": "Executed location context.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "resultCount": {
+          "type": "number",
+          "description": "Number of places returned by the search."
+        },
+        "mode": {
+          "type": "string",
+          "description": "Execution mode (demo or live).",
+          "enum": ["demo", "live"],
+          "minLength": 4,
+          "maxLength": 10
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of search execution."
+        }
+      },
+      "required": ["userId", "query", "location", "resultCount", "mode", "createdAt"]
+    },
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Curated location research workspace storing user notes, search configuration, and permitted Google Place IDs.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Workspace title (e.g., Koramangala Restaurant Research).",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "query": {
+          "type": "string",
+          "description": "Associated search query.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "location": {
+          "type": "string",
+          "description": "Associated location.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "notes": {
+          "type": "string",
+          "description": "User research notes and annotations.",
+          "minLength": 0,
+          "maxLength": 2000
+        },
+        "aiSummary": {
+          "type": "string",
+          "description": "AI-generated observation summary for the workspace.",
+          "minLength": 0,
+          "maxLength": 2000
+        },
+        "placeIds": {
+          "type": "array",
+          "description": "Bounded list of permitted Google Place IDs (max 20) in the workspace."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of workspace creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last workspace update."
+        }
+      },
+      "required": ["userId", "name", "query", "location", "notes", "aiSummary", "placeIds", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profiles and usage metrics isolated to the owner or admin."
+    },
+    "/savedSearches/{searchId}": {
+      "schema": { "$ref": "#/entities/SavedSearch" },
+      "description": "Saved search parameter presets owned by individual users."
+    },
+    "/searchHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/SearchHistoryItem" },
+      "description": "Historical search query logs owned by individual users."
+    },
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "User research workspaces referencing permitted Place IDs and notes."
+    }
+  }
+}
